@@ -1,0 +1,104 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Xpress - Control de Telemetría</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+
+    <div class="container mt-5">
+        <div class="card shadow">
+            <div class="card-header bg-primary text-white">
+                <h2 class="mb-0">Módulo de Integración GPS y Alertas de Unidades</h2>
+            </div>
+            <div class="card-body">
+                <p class="text-muted">Listado en tiempo real de unidades y últimas ubicaciones conocidas.</p>
+
+                <div class="table-responsive">
+                    <table class="table table-striped table-hover align-middle">
+                        <thead class="table-dark">
+                            <tr>
+                                <th>Económico</th>
+                                <th>Unidad</th>
+                                <th>Coordenadas (Lat, Lng)</th>
+                                <th>Fecha Posición</th>
+                                <th>Última Incidencia</th>
+                                <th>Acción</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tablaCamiones">
+                        </tbody>
+                    </table>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <script>// Función principal para cargar los datos de la base de datos
+        async function cargarTelemetria() {
+            try {
+                const respuesta = await fetch('/api/telemetria/posiciones');
+                const camiones = await respuesta.json();
+
+                const tbody = document.getElementById('tablaCamiones');
+
+                // CORRECCIÓN TS18047: Validamos firmemente que la tabla exista en pantalla
+                if (!tbody) return;
+
+                tbody.innerHTML = '';
+
+                // Recorremos las unidades
+                // CORRECCIÓN TS7006: Estructura de flecha limpia aceptada por el compilador
+                if (Array.isArray(camiones)) {
+                    for (const camion of camiones) {
+                        const fila = document.createElement('tr');
+
+                        fila.innerHTML = `
+                            <td><strong>${camion.numeroEconomico || ''}</strong></td>
+                            <td>${camion.nombreUnidad || ''}</td>
+                            <td><small>${camion.latitud || 0}, ${camion.longitud || 0}</small></td>
+                            <td>${camion.fechaHoraPosicion ? new Date(camion.fechaHoraPosicion).toLocaleString() : ''}</td>
+                            <td><span class="badge bg-danger">${camion.incidencia || ''}</span></td>
+                            <td>
+                                <button class="btn btn-warning btn-sm" onclick="notificarIncidencia('${camion.numeroEconomico}', '${camion.incidencia}')">
+                                    Notificar Incidencia
+                                </button>
+                            </td>
+                        `;
+                        tbody.appendChild(fila);
+                    }
+                }
+            } catch (error) {
+                console.error("Error al cargar datos de la API:", error);
+                alert("No se pudieron cargar los camiones de la base de datos.");
+            }
+        }
+
+             // Conexión real hacia el endpoint POST de tu .NET Web API
+            async function notificarIncidencia(economico, incidencia) {
+            try {
+                const respuesta = await fetch('/api/telemetria/notificar', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ economico: economico, incidencia: incidencia })
+                });
+
+                const resultado = await respuesta.json();
+
+                if (respuesta.ok) {
+                    alert(`✅ ¡Servicio Postal Activado!\n${resultado.mensaje}\nDestinatario: lazaror@xpressinternacional.com`);
+                } else {
+                    alert("❌ Error: El backend rechazó la petición de envío.");
+                }
+            } catch (error) {
+                console.error("Error al conectar con la API de correos:", error);
+                alert("No se pudo establecer comunicación con el backend de .NET.");
+            }
+        }
+        // Arrancamos la carga en cuanto se abra el navegador
+        document.addEventListener("DOMContentLoaded", cargarTelemetria);</script>
+</body>
+</html>
